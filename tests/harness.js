@@ -35,12 +35,13 @@ function checkQ(q, errs) {
   var all = [q.prompt, q.visual || '', q.hint || '', (q.solution || []).join(' '), (q.choices || []).join(' '), (q.items || []).join(' '), q.left || '', q.right || '', q.unit || '', (q.labels || []).join(' ')].join(' ');
   if (BAD.test(all)) e('טקסט מכיל undefined/NaN/[object]: ' + (all.match(BAD) || [])[0]);
   if (q.solution && !Array.isArray(q.solution)) e('solution חייב להיות מערך');
-  var slots = (q.prompt.match(/data-slot=/g) || []).length;
+  var slots = ((q.prompt + (q.visual || '')).match(/data-slot=/g) || []).length;
   switch (q.type) {
     case 'number':
       if (Array.isArray(q.answer)) {
         if (!q.answer.length || !q.answer.every(isNum)) e('answer (מערך) לא מספרי');
         if (slots && slots !== q.answer.length) e('מספר המשבצות (' + slots + ') ≠ מספר התשובות (' + q.answer.length + ')');
+        if (q.cells && !(slots && q.answerHtml && q.answer.every(function (a) { return isInt(a) && a >= 0 && a <= 9; }))) e('cells: צריך משבצת לכל ספרה, תשובות 0-9 ו-answerHtml');
         if (!slots && (!q.labels || q.labels.length !== q.answer.length)) e('שאלה מרובת שדות בלי slot וללא labels');
       } else {
         if (!isNum(q.answer)) e('answer לא מספר: ' + q.answer);

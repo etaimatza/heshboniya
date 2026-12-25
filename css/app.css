@@ -146,6 +146,19 @@ b { font-weight: 700; }
 .col-op .col-rule { height: 3px; background: var(--ink); border-radius: 2px; width: 100%; margin: 2px 0; justify-self: stretch; }
 .col-op .col-res { color: var(--p-d); }
 .col-op .col-zero { color: var(--ink-3); }
+/* כפל במאונך: לכל ספרה של הגורם התחתון צבע משלה, ואותו צבע לשורה שלה */
+.col-mul { --cw: 1.15em; font-size: 27px; }
+.col-mul .mc0 { color: var(--p-d); } .col-mul .mc1 { color: var(--s-d); } .col-mul .mc2 { color: var(--bad-d); }
+.col-mul .col-res { color: var(--ink); font-weight: 700; }
+.col-mul .mul-lab { font-family: var(--f-body); font-size: 14px; font-weight: 600; color: var(--ink-2); align-self: center; justify-self: start; padding-left: 10px; white-space: nowrap; }
+.col-mul .mul-q { justify-self: stretch; display: grid; } .col-mul .mul-q .qbox { height: 1.3em; margin: 2px 0; }
+.col-in { --cw: 1.36em; row-gap: 3px; }
+.slot.cell { min-width: 0; width: 1.24em; height: 1.4em; padding: 0; border-width: 2px; border-radius: 10px; font-size: 1em; margin: 0; cursor: pointer; }
+.slot.cell.focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 18%, transparent); }
+.slot.cell:focus-visible { outline-offset: 1px; }
+.fb-sol .col-mul { font-size: 21px; padding: 4px 12px; margin: 2px 0; }
+.fb-sol .col-mul .mul-lab { font-size: 13px; }
+@media (max-width: 350px) { .fb-sol .col-mul { font-size: 17px; padding: 4px 8px; } }
 
 /* ריבוע קסם */
 .magic { display: inline-grid; gap: 4px; padding: 4px; border-radius: 16px; margin: 6px auto; background: var(--p-l); }
@@ -416,6 +429,7 @@ b { font-weight: 700; }
 .choice.dim { opacity: .45; }
 .choice .ck { position: absolute; top: 8px; right: 10px; width: 26px; height: 26px; border-radius: 9px; background: var(--soft); font-family: var(--f-display); font-size: 14px; font-weight: 700; display: grid; place-items: center; color: var(--ink-2); }
 .choice.sel .ck { background: var(--p-d); color: #fff; }
+.choices:not(.c2) .choice { padding-inline-start: 42px; } /* שהאות בפינה לא תכסה טקסט ארוך */
 .choices.c2 .choice { padding: 12px 8px; }
 .choice svg.vz { max-height: 150px; }
 .tf-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -570,6 +584,7 @@ b { font-weight: 700; }
   .w-hero { grid-template-columns: 1fr 100px; }
   .w-hero h1 { font-size: 26px; }
   .key { height: 56px; }
+  .qcard:has(.col-in) { gap: 10px; padding-top: 16px; } .qcard:has(.col-in) .key { height: 48px; } .qcard:has(.col-in) .keypad { gap: 8px; }
   .res-stars svg { width: 60px; height: 60px; } .res-stars .s2 { width: 78px; height: 78px; }
   .sheet-actions { grid-template-columns: 1fr; }
   .cmp { font-size: 26px; gap: 10px; }

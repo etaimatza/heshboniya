@@ -141,6 +141,7 @@ Builders:
 - `V.placeValue(num, {hide:[placeIdx], hl:[placeIdx], minPlaces})`: Israeli place-value table (0 = יחידות).
 - `V.decTable('12.305', {hide:[i], hl:[i], places})`: integer and decimal places table.
 - `V.column(['12.5','3.75'], '+', {result:'16.25'|null, carry:[...], zeros:true})`: vertical (column) arithmetic aligned on the decimal point. `result:null` shows empty boxes.
+- `V.multiply(136, 24, {labels:'full'|'short', carry:V.mulCarries(top, digit), rows:[v|'?'], result:v|'?', hideTop, hideBottom, input:true})`: vertical multiplication with one partial-product row per non-zero digit of the bottom factor. `hideTop`/`hideBottom` (place index) turn one factor digit into a slot (`cells:true, answer:[digit]`). With `input:true` every digit is a slot (right to left): return `{type:'number', cells:true, answer:V.mulCells(top, bottom), answerHtml, visual}`.
 - `V.table(headers, rows, {rowHead})`: generic RTL table (frequency tables, function tables).
 - `V.barChart({labels, values, title, hl:[i], line: meanValue, lineLabel, max, step, w, h})`: bar chart (categories right-to-left).
 - `V.dots(rows, cols, {hl})`, `V.groups(count, size)`, `V.tokens(n, 'circle'|'square'|'star', {perRow, hl})`.

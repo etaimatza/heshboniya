@@ -237,6 +237,63 @@
     return html + '</div>';
   }
 
+  /* ---------- כפל במאונך ---------- */
+  // שורות הביניים: שורה לכל ספרה (שונה מ-0) של הגורם התחתון, מהיחידות והלאה. k = ערך הספרה (4, 20...), v = התוצאה
+  function mulRows(top, bottom) {
+    return String(bottom).split('').reverse().map((ch, p) => ({ d: +ch, k: +ch * Math.pow(10, p), v: +ch * Math.pow(10, p) * top })).filter((r) => r.d);
+  }
+  // מה מעבירים מעל כל ספרה של הגורם העליון בכפל בספרה אחת (משמאל לימין)
+  function mulCarries(top, d) {
+    const T = String(top), out = T.split('').map(() => '');
+    let cin = 0;
+    for (let i = T.length - 1; i > 0; i--) { cin = Math.floor((+T[i] * d + cin) / 10); if (cin) out[i - 1] = String(cin); }
+    return out;
+  }
+  // הספרות לפי סדר הכתיבה: כל שורה מהיחידות שמאלה, ובסוף המכפלה (תשובה לשאלה עם input)
+  function mulCells(top, bottom) {
+    const parts = mulRows(top, bottom);
+    return (parts.length > 1 ? parts.map((r) => r.v) : []).concat([top * bottom]).map((v) => String(v).split('').reverse().map(Number)).flat();
+  }
+  const ROW_NAMES = ['שורה ראשונה', 'שורה שנייה', 'שורה שלישית', 'שורה רביעית'];
+  const DIGIT_NAMES = ['היחידות', 'העשרות', 'המאות', 'האלפים', 'עשרות האלפים', 'מאות האלפים'];
+  // top למעלה, bottom מתחתיו. o: {input:true — משבצת להקלדה לכל ספרה, labels:'full'|'short' — מה מחשבים בכל שורה,
+  //   carry:[...] מעל הגורם העליון, rows:[v|'?'] ו-result:v|'?' — להחליף שורה (טעות או סימן שאלה), hideTop/hideBottom: מקום הספרה החסרה, משבצת להקלדה (0 = יחידות)}
+  function multiply(top, bottom, o) {
+    o = o || {};
+    const parts = mulRows(top, bottom), multi = parts.length > 1;
+    const rowV = multi ? parts.map((r, i) => (o.rows && o.rows[i] != null ? o.rows[i] : r.v)) : [];
+    const res = o.result != null ? o.result : top * bottom;
+    const n = Math.max(...[top, bottom, top * bottom, res].concat(rowV).map((v) => String(v).length));
+    let idx = 0;
+    const line = (cells, sign, label) => `<span class="col-sign">${sign || ''}</span>` + cells + (o.labels ? `<span class="mul-lab">${label || ''}</span>` : '');
+    const pad = (k) => '<span></span>'.repeat(Math.max(0, k));
+    const factor = (v, hide, cls) => {
+      const t = String(v);
+      return pad(n - t.length) + t.split('').map((ch, i) => { const p = t.length - 1 - i; return hide === p ? '<span class="slot cell" data-slot="0" data-place="הספרה החסרה"><span class="slot-v"></span></span>' : `<span class="${cls ? cls(p) : ''}">${ch}</span>`; }).join('');
+    };
+    const value = (v, cls, name) => {
+      if (v === '?') return `<span class="mul-q" style="grid-column:2 / span ${n}"><span class="qbox">?</span></span>`;
+      const t = String(v);
+      let h = pad(n - t.length);
+      if (!o.input) return h + t.split('').map((ch) => `<span class="${cls}">${ch}</span>`).join('');
+      for (let i = 0; i < t.length; i++) { const p = t.length - 1 - i; h += `<span class="slot cell" data-slot="${idx + p}" data-place="${name}, ספרת ${DIGIT_NAMES[p]}"><span class="slot-v"></span></span>`; }
+      idx += t.length;
+      return h;
+    };
+    const rule = `<span class="col-rule" style="grid-column:1 / span ${n + 1}"></span>` + (o.labels ? '<span></span>' : '');
+    // צבע לכל ספרה של הגורם התחתון, ואותו צבע לשורה שלה
+    const colorOf = (p) => { const i = multi ? parts.findIndex((r) => r.k === Math.floor(bottom / Math.pow(10, p)) % 10 * Math.pow(10, p)) : -1; return i < 0 ? '' : 'mc' + (i % 3); };
+    let html = `<div class="col-op col-mul${o.input || o.hideTop != null || o.hideBottom != null ? ' col-in' : ''}" dir="ltr" role="group" aria-label="כפל במאונך" style="grid-template-columns:repeat(${n + 1},var(--cw))${o.labels ? ' auto' : ''}">`;
+    if (o.carry) html += '<span></span>' + pad(n - o.carry.length) + o.carry.map((x) => `<span class="col-carry">${x}</span>`).join('') + (o.labels ? '<span></span>' : '');
+    html += line(factor(top, o.hideTop), '');
+    html += line(factor(bottom, o.hideBottom, colorOf), '×') + rule;
+    if (multi) {
+      parts.forEach((r, i) => { html += line(value(rowV[i], 'mc' + (i % 3), ROW_NAMES[i]), i === parts.length - 1 ? '+' : '', o.labels === 'short' ? `× ${r.k}` : `${HM.fmt(r.k)} × ${HM.fmt(top)}`); });
+      html += rule;
+    }
+    return html + line(value(res, 'col-res', 'המכפלה'), '') + '</div>';
+  }
+
   /* ---------- טבלה כללית ---------- */
   function table(headers, rows, o) {
     o = o || {};
@@ -557,5 +614,5 @@
   }
 
   HM.svg = S;
-  HM.viz = { bar, bars, pie, grid, numberLine, placeValue, decTable, column, table, barChart, dots, groups, polygon, shapes: SH, angle, onGrid, tiling, magic, pattern, tokens, starPath, PLACES };
+  HM.viz = { bar, bars, pie, grid, numberLine, placeValue, decTable, column, multiply, mulRows, mulCarries, mulCells, table, barChart, dots, groups, polygon, shapes: SH, angle, onGrid, tiling, magic, pattern, tokens, starPath, PLACES };
 })(HM);

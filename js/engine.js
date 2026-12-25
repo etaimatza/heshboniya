@@ -40,11 +40,13 @@
     const allowDot = q.decimal || answers.some((a) => !Number.isInteger(a));
     const vals = Array(nF).fill('');
     let focus = 0, locked = false;
+    const cells = !!q.cells; // כל משבצת היא ספרה אחת (כפל במאונך): אחרי הקלדה עוברים לבד למשבצת הבאה
     const slots = Array.from(card.querySelectorAll('.q-prompt .slot, .q-vis .slot')).sort((a, b) => (+a.dataset.slot || 0) - (+b.dataset.slot || 0));
     let displays;
     if (slots.length >= nF) {
       displays = slots.slice(0, nF).map((s) => s);
       displays.forEach((d, i) => d.addEventListener('click', () => { if (!locked) { focus = i; render(); } }));
+      if (cells) displays.forEach((d, i) => { d.tabIndex = 0; d.setAttribute('role', 'button'); d.addEventListener('focus', () => { if (!locked && focus !== i) { focus = i; render(); } }); });
     } else if (nF === 1) {
       const d = h('div', 'num-display focus');
       d.innerHTML = '<span class="v"></span>' + (q.unit ? `<span class="unit">${q.unit}</span>` : '');
@@ -64,6 +66,7 @@
       displays.forEach((d, i) => {
         valEl(d).textContent = fmtTyped(vals[i]);
         d.classList.toggle('focus', i === focus && !locked);
+        if (cells) d.setAttribute('aria-label', `${d.dataset.place || ''}: ${vals[i] || 'ריק'}`);
         if (d.classList.contains('num-display') && !vals[i] && !d.querySelector('.ph')) { /* placeholder */ }
       });
       api.changed();
@@ -71,12 +74,27 @@
     function onKey(k) {
       if (locked) return;
       HM.sfx('key');
+      if (cells) return onCellKey(k);
       let v = vals[focus];
       if (k === 'del') v = v.slice(0, -1);
       else if (k === 'next') { focus = (focus + 1) % nF; render(); return; }
       else if (k === '.') { if (!allowDot || v.indexOf('.') >= 0) return; v = (v || '0') + '.'; }
       else if (/^\d$/.test(k)) { if (v.replace(/\D/g, '').length >= 10) return; if (v === '0') v = ''; v += k; }
       vals[focus] = v; render();
+    }
+    function onCellKey(k) {
+      const domFocus = displays.indexOf(document.activeElement) >= 0;
+      if (k === 'del') { if (vals[focus] === '' && focus > 0) focus--; vals[focus] = ''; }
+      else if (k === 'next') focus = (focus + 1) % nF;
+      else if (k === 'prev') focus = (focus + nF - 1) % nF;
+      else if (/^\d$/.test(k)) {
+        vals[focus] = k;
+        const nx = vals.findIndex((v, i) => i > focus && v === ''); // המשבצת הריקה הבאה, ואם אין — הראשונה שנשארה ריקה
+        const any = nx >= 0 ? nx : vals.indexOf('');
+        if (any >= 0) focus = any;
+      } else return;
+      render();
+      if (domFocus) displays[focus].focus();
     }
     area.appendChild(keypad(allowDot ? '.' : nF > 1 ? 'next' : '', onKey));
     render();
@@ -90,7 +108,7 @@
       reveal() { answers.forEach((a, i) => { vals[i] = String(HM.round(a)); displays[i].classList.remove('no'); displays[i].classList.add('ok'); }); locked = true; render(); },
       lock() { locked = true; render(); },
       retry() { vals.forEach((v, i) => { if (!near(parseFloat(v), answers[i])) vals[i] = ''; displays[i].classList.remove('no', 'ok'); }); focus = Math.max(0, vals.findIndex((v) => v === '')); locked = false; render(); },
-      key(k) { if (k === 'Backspace') onKey('del'); else if (k === 'ArrowDown' || k === 'ArrowUp') onKey('next'); else if (k === '.' || k === ',') onKey('.'); else if (/^\d$/.test(k)) onKey(k); },
+      key(k) { if (k === 'Backspace') onKey('del'); else if (cells && k === 'ArrowRight') onKey('prev'); else if (cells && k === 'ArrowLeft') onKey('next'); else if (k === 'ArrowDown' || k === 'ArrowUp') onKey('next'); else if (k === '.' || k === ',') onKey('.'); else if (/^\d$/.test(k)) onKey(k); },
     };
   }
 
@@ -315,6 +333,7 @@
   function answerHTML(q) {
     switch (q.type) {
       case 'number': {
+        if (q.answerHtml) return q.answerHtml;
         const as = Array.isArray(q.answer) ? q.answer : [q.answer];
         if (as.length === 1) return HM.m(HM.fmt(as[0])) + (q.unit ? ' ' + q.unit : '');
         return as.map((a, i) => ((q.labels && q.labels[i]) ? q.labels[i] + ': ' : '') + HM.m(HM.fmt(a))).join(' , ');
