@@ -250,13 +250,14 @@
     return out;
   }
   // הספרות לפי סדר הכתיבה: כל שורה מהיחידות שמאלה, ובסוף המכפלה (תשובה לשאלה עם input)
-  function mulCells(top, bottom) {
+  // given = כמה שורות כבר כתובות ולא מקלידים אותן
+  function mulCells(top, bottom, given) {
     const parts = mulRows(top, bottom);
-    return (parts.length > 1 ? parts.map((r) => r.v) : []).concat([top * bottom]).map((v) => String(v).split('').reverse().map(Number)).flat();
+    return (parts.length > 1 ? parts.slice(given || 0).map((r) => r.v) : []).concat([top * bottom]).map((v) => String(v).split('').reverse().map(Number)).flat();
   }
   const ROW_NAMES = ['שורה ראשונה', 'שורה שנייה', 'שורה שלישית', 'שורה רביעית'];
   const DIGIT_NAMES = ['היחידות', 'העשרות', 'המאות', 'האלפים', 'עשרות האלפים', 'מאות האלפים'];
-  // top למעלה, bottom מתחתיו. o: {input:true — משבצת להקלדה לכל ספרה, labels:'full'|'short' — מה מחשבים בכל שורה,
+  // top למעלה, bottom מתחתיו. o: {input:true — משבצת להקלדה לכל ספרה (given: כמה שורות כבר כתובות), labels:'full'|'short' — מה מחשבים בכל שורה,
   //   carry:[...] מעל הגורם העליון, rows:[v|'?'] ו-result:v|'?' — להחליף שורה (טעות או סימן שאלה), hideTop/hideBottom: מקום הספרה החסרה, משבצת להקלדה (0 = יחידות)}
   function multiply(top, bottom, o) {
     o = o || {};
@@ -271,11 +272,11 @@
       const t = String(v);
       return pad(n - t.length) + t.split('').map((ch, i) => { const p = t.length - 1 - i; return hide === p ? '<span class="slot cell" data-slot="0" data-place="הספרה החסרה"><span class="slot-v"></span></span>' : `<span class="${cls ? cls(p) : ''}">${ch}</span>`; }).join('');
     };
-    const value = (v, cls, name) => {
+    const value = (v, cls, name, given) => {
       if (v === '?') return `<span class="mul-q" style="grid-column:2 / span ${n}"><span class="qbox">?</span></span>`;
       const t = String(v);
       let h = pad(n - t.length);
-      if (!o.input) return h + t.split('').map((ch) => `<span class="${cls}">${ch}</span>`).join('');
+      if (!o.input || given) return h + t.split('').map((ch) => `<span class="${cls}">${ch}</span>`).join('');
       for (let i = 0; i < t.length; i++) { const p = t.length - 1 - i; h += `<span class="slot cell" data-slot="${idx + p}" data-place="${name}, ספרת ${DIGIT_NAMES[p]}"><span class="slot-v"></span></span>`; }
       idx += t.length;
       return h;
@@ -283,12 +284,12 @@
     const rule = `<span class="col-rule" style="grid-column:1 / span ${n + 1}"></span>` + (o.labels ? '<span></span>' : '');
     // צבע לכל ספרה של הגורם התחתון, ואותו צבע לשורה שלה
     const colorOf = (p) => { const i = multi ? parts.findIndex((r) => r.k === Math.floor(bottom / Math.pow(10, p)) % 10 * Math.pow(10, p)) : -1; return i < 0 ? '' : 'mc' + (i % 3); };
-    let html = `<div class="col-op col-mul${o.input || o.hideTop != null || o.hideBottom != null ? ' col-in' : ''}" dir="ltr" role="group" aria-label="כפל במאונך" style="grid-template-columns:repeat(${n + 1},var(--cw))${o.labels ? ' auto' : ''}">`;
+    let html = `<div class="col-op col-mul${o.input || o.hideTop != null || o.hideBottom != null ? ' col-in' : ''}${parts.length > 2 ? ' mul3' : ''}" dir="ltr" role="group" aria-label="כפל במאונך" style="grid-template-columns:repeat(${n + 1},var(--cw))${o.labels ? ' auto' : ''}">`;
     if (o.carry) html += '<span></span>' + pad(n - o.carry.length) + o.carry.map((x) => `<span class="col-carry">${x}</span>`).join('') + (o.labels ? '<span></span>' : '');
     html += line(factor(top, o.hideTop), '');
     html += line(factor(bottom, o.hideBottom, colorOf), '×') + rule;
     if (multi) {
-      parts.forEach((r, i) => { html += line(value(rowV[i], 'mc' + (i % 3), ROW_NAMES[i]), i === parts.length - 1 ? '+' : '', o.labels === 'short' ? `× ${r.k}` : `${HM.fmt(r.k)} × ${HM.fmt(top)}`); });
+      parts.forEach((r, i) => { html += line(value(rowV[i], 'mc' + (i % 3), ROW_NAMES[i], i < (o.given || 0)), i === parts.length - 1 ? '+' : '', o.labels === 'short' ? `× ${r.k}` : `${HM.fmt(r.k)} × ${HM.fmt(top)}`); });
       html += rule;
     }
     return html + line(value(res, 'col-res', 'המכפלה'), '') + '</div>';

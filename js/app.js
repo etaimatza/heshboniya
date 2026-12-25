@@ -450,7 +450,8 @@
       box.innerHTML = `<div class="q-meta">${I('target').replace('<svg', '<svg style="width:18px;height:18px"')} בדיקה קטנה</div><div class="q-prompt" style="font-size:19px">${q.prompt}</div>${q.visual ? `<div class="q-vis">${q.visual}</div>` : ''}<div class="ans"></div><div data-fb></div><button class="btn block s2" disabled>בדיקה</button>`;
       const btn = $('.btn', box), fb = $('[data-fb]', box);
       let tries = 0;
-      const ctl = HM.engine.mount(box, $('.ans', box), q, () => { btn.disabled = !ctl.canCheck(); });
+      let ctl = null; // המנוע מדווח על שינוי כבר בזמן הבנייה, לפני שיש ctl
+      ctl = HM.engine.mount(box, $('.ans', box), q, () => { btn.disabled = !(ctl && ctl.canCheck()); });
       quizCtl = ctl;
       btn.addEventListener('click', () => {
         if (!ctl.canCheck()) return;
@@ -1054,7 +1055,7 @@
 
     /* ---------- החומר ---------- */
     function tabMaterial(box) {
-      box.appendChild(el(`<div class="card"><h3>על החומר</h3><p class="how-t">התכנים בנויים לפי פריסת תכנית הלימודים לכיתה ה׳ של סדרת ה.ש.ב.ח.ה, התואמת את תכנית משרד החינוך במתמטיקה (2006), שעדיין בתוקף בכיתה ה׳. נוספו 4 נושאים מתכנית המשרד שלא מופיעים בפריסה, והם מסומנים <span class="tag-extra">משרד החינוך</span>.<br>גם בכיתות שלומדות מספרים אחרים הנושאים זהים — רק הסדר עשוי להיות שונה. לכן אפשר לסמן במסך הבית מה לומדים עכשיו בכיתה.</p></div>`));
+      box.appendChild(el(`<div class="card"><h3>על החומר</h3><p class="how-t">התכנים בנויים לפי פריסת תכנית הלימודים לכיתה ה׳ של סדרת ה.ש.ב.ח.ה, התואמת את תכנית משרד החינוך במתמטיקה (2006), שעדיין בתוקף בכיתה ה׳. נוספו 4 נושאים מתכנית המשרד שלא מופיעים בפריסה, והם מסומנים <span class="tag-extra">משרד החינוך</span>, ונוסף גם נושא תרגול נפרד: כפל במאונך בשלוש ספרות.<br>גם בכיתות שלומדות מספרים אחרים הנושאים זהים — רק הסדר עשוי להיות שונה. לכן אפשר לסמן במסך הבית מה לומדים עכשיו בכיתה.</p></div>`));
       HM.WORLDS.forEach((w, wi) => {
         const n = w.units.reduce((a, u) => a + u.lessons.length, 0);
         const det = el(`<details class="acc card ${HUE[w.hue]}" ${wi === 0 ? 'open' : ''}><summary><span class="acc-dot"></span><b>${w.title}</b><span class="muted tiny">${n} נושאים · מתוך הספר "${w.book}"</span></summary><p class="how-t" style="margin:8px 0 4px">${WORLD_BLURB[w.id]}</p></details>`);

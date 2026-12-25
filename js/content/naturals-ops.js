@@ -1225,7 +1225,7 @@
   }
   // טעויות נפוצות: כפל בלי להוסיף את מה שהעברנו, וחיבור שורות בלי להוסיף את מה שהעברנו
   const noCarryMul = (top, d) => { const T = String(top); return +T.split('').map((ch, i) => (i ? (+ch * d) % 10 : +ch * d)).join(''); };
-  const noCarryAdd = (x, y) => { const L = Math.max(nDigits(x), nDigits(y)); let out = ''; for (let p = 0; p < L; p++) { const t = digitAt(x, p) + digitAt(y, p); out = (p === L - 1 ? t : t % 10) + out; } return +out; };
+  const noCarryAdd = (vs) => { const L = Math.max(...vs.map(nDigits)); let out = ''; for (let p = 0; p < L; p++) { const t = HM.sum(vs.map((x) => digitAt(x, p))); out = (p === L - 1 ? t : t % 10) + out; } return +out; };
   // כפל: a קבוצות של bb
   const MUL_SC = [
     { tags: ['sport'], txt: (f, a, bb) => `באצטדיון יש ${a} שורות, ובכל שורה ${bb} מושבים.`, q: () => 'כמה מושבים יש באצטדיון?' },
@@ -1255,6 +1255,102 @@
     { tags: ['reading'], make: (c, f) => { const a = c.rnd(12, 25), p = c.rnd(14, 28), n = c.rnd(35, 150); return { txt: `${f.name} ${f.g('קורא', 'קוראת')} ${p} עמודים בכל יום. אחרי ${a} ימים נשארו ${f.g('לו', 'לה')} עוד ${n} עמודים עד סוף הספר.<br>כמה עמודים יש בספר?`, ans: a * p + n, ex: `${a} ${X} ${p} + ${n}`, wr: [`${a} ${X} ${p} − ${n}`, `${a} + ${p} + ${n}`, `${a} ${X} (${p} + ${n})`], sol: [m(`${a} ${X} ${p} = ${a * p}`), m(`${a * p} + ${n} = ${a * p + n}`)] }; } },
     { tags: ['music'], make: (c, f) => { const a = c.rnd(14, 36), bb = c.rnd(24, 64), n = c.rnd(100, 400); return { txt: `לכל אחת מ-${a} ההופעות של הלהקה נמכרו ${bb} כרטיסים, ועוד ${n} כרטיסים נמכרו להופעת הסיום.<br>כמה כרטיסים נמכרו בסך הכול?`, ans: a * bb + n, ex: `${a} ${X} ${bb} + ${n}`, wr: [`${a} ${X} (${bb} + ${n})`, `${a} + ${bb} + ${n}`, `${a} ${X} ${bb} − ${n}`], sol: [m(`${a} ${X} ${bb} = ${fmt(a * bb)}`), m(`${fmt(a * bb)} + ${n} = ${fmt(a * bb + n)}`)] }; } },
   ];
+
+  /* ---------- שאלות כפל במאונך: משותפות ל"כפל" ול"כפל במאונך בשלוש ספרות" ---------- */
+  // מספר שספרת היחידות שלו 2 ומעלה
+  const no01 = (f) => { let n; do n = f(); while (n % 10 < 2); return n; };
+  // מספר דו-ספרתי עם שתי ספרות שונות, 2 ומעלה
+  const twoDiff = (c) => { let t, u; do { t = c.rnd(2, 8); u = c.rnd(2, 9); } while (t === u); return t * 10 + u; };
+  // כמה אפסים כותבים בתחילת השורה (לפי ערך הספרה: 20 => אחד, 200 => שניים)
+  const zerosOf = (k) => (k >= 100 ? 'שני אפסים מימין' : '0 במקום היחידות');
+  const kXtop = (q, top) => m(`${fmt(q.k)} ${X} ${fmt(top)}`);
+  // פתרון ספרה אחרי ספרה. o: {prompt, labels, given: כמה שורות כבר כתובות}
+  function cellsQ(c, top, bot, o) {
+    o = o || {};
+    const rows = V.mulRows(top, bot), multi = rows.length > 1, g0 = o.given || 0;
+    const skip = String(bot).indexOf('0') > 0 && bot % 10 ? ' ספרת העשרות היא 0, ולכן מדלגים על השורה שלה.' : '';
+    const rowsHint = rows.slice(g0).map((q, i) => `בשורה ה${ORD_F[i + g0]} כופלים ב-${q.k}${q.k > 9 ? `, ולכן כותבים קודם ${zerosOf(q.k)}` : ''}.`).join(' ') + skip;
+    const oneHint = String(top).indexOf('0') > 0
+      ? `כשכופלים את ה-0 יוצא 0, ואליו מוסיפים את מה שהעברנו.`
+      : `${c.g('התחל', 'התחילי')} ב-${m(`${bot} ${X} ${top % 10}`)}. אם יצא יותר מ-9, ${c.g('כתוב', 'כתבי')} את היחידות ו${c.g('העבר', 'העבירי')} את העשרות למקום הבא.`;
+    const prompt = !multi ? `${c.g('חשב', 'חשבי')} במאונך. ${c.g('התחל', 'התחילי')} מהיחידות:`
+      : g0 ? `${c.g('השלם', 'השלימי')} את השורה ה${ORD_F[g0]} ואת המכפלה:` : `${c.g('חשב', 'חשבי')} במאונך, שורה אחרי שורה:`;
+    return {
+      type: 'number', cells: true, answer: V.mulCells(top, bot, g0), answerHtml: m(`${bot} ${X} ${top} = ${fmt(top * bot)}`),
+      prompt: o.prompt || prompt, visual: V.multiply(top, bot, { input: true, labels: o.labels, given: g0 }),
+      hint: multi ? rowsHint : oneHint,
+      solution: [vert(bot, top)].concat(multi ? mulRowSteps(top, bot) : mulDigitSteps(top, bot)),
+    };
+  }
+  // האם המכפלה של חבר נכונה? nums מחזירה [גורם עליון, ספרה]
+  function colCheckQ(c, nums) {
+    const f = c.friend();
+    let top, d;
+    do [top, d] = nums(); while (noCarryMul(top, d) === top * d);
+    const ok = c.chance(0.45), R = top * d, W = noCarryMul(top, d);
+    return {
+      type: 'tf', answer: ok,
+      prompt: `${f.name} ${f.g('פתר', 'פתרה')} תרגיל במאונך.<br>נכון או לא נכון: המכפלה ${f.g('שהוא קיבל', 'שהיא קיבלה')} נכונה.`,
+      visual: V.multiply(top, d, { result: ok ? R : W }),
+      hint: `${c.g('חשב', 'חשבי')} ספרה אחרי ספרה, ו${c.g('בדוק', 'בדקי')} שבכל שלב הוסיפו את מה שהעבירו.`,
+      solution: [vert(d, top), ok ? `הפתרון נכון: ${m(`${d} ${X} ${top} = ${fmt(R)}`)}` : `${f.name} ${f.g('שכח', 'שכחה')} להוסיף את מה ${f.g('שהעביר', 'שהעבירה')}. המכפלה היא ${fmt(R)}, ולא ${fmt(W)}.`],
+    };
+  }
+  // מה כותבים בשורה האחרונה?
+  function colRowQ(c, top, bot) {
+    const rows = V.mulRows(top, bot), L = rows.length - 1, q = rows[L], p = nDigits(bot) - 1;
+    return {
+      type: 'choice',
+      prompt: `פותרים את ${m(`${bot} ${X} ${top}`)} במאונך. מה כותבים בשורה ה${ORD_F[L]}?`,
+      visual: V.multiply(top, bot, { rows: rows.map((x, i) => (i === L ? '?' : null)), result: '?' }),
+      ...opts(q.v, [q.v / 10].concat(HM.shuffle(p > 1 ? [q.v / 100, q.v * 10] : [q.v * 10, q.v + 10 * top]), noCarryMul(top, q.d) * P10(p), q.v + P10(p) * top)),
+      hint: `הספרה ${q.d} ב-${bot} נמצאת במקום ${PN[p]}. כמה היא שווה?`,
+      solution: [`הספרה ${q.d} שווה ${q.k}, ולכן בשורה ה${ORD_F[L]}: ${m(`${q.k} ${X} ${top} = ${fmt(q.v)}`)}`, vert(bot, top)],
+    };
+  }
+  // מה הטעות בפתרון? nums מחזירה [גורם עליון, גורם תחתון בלי אפסים]
+  function colBugQ(c, nums) {
+    const f = c.friend(), bug = c.pick(['zero', 'carry', 'add', 'none']);
+    let top, bot, rows, v, L, bad1, badS;
+    do {
+      [top, bot] = nums(); rows = V.mulRows(top, bot); v = rows.map((q) => q.v); L = rows.length - 1;
+      bad1 = noCarryMul(top, rows[0].d); badS = noCarryAdd(v);
+    } while (top % 10 < 2 || L < nDigits(bot) - 1 || (rows[L].d * top) % 10 === 0 || bad1 === v[0] || badS === top * bot);
+    const R = top * bot, last = rows[L], sumTxt = v.map(fmt).join(' + ') + ` = ${fmt(R)}`;
+    const o = bug === 'zero' ? { rows: v.slice(0, L).concat([v[L] / 10]), result: R - v[L] + v[L] / 10 } : bug === 'carry' ? { rows: [bad1].concat(v.slice(1)), result: R - v[0] + bad1 } : bug === 'add' ? { result: badS } : {};
+    const why = bug === 'zero' ? `בשורה ה${ORD_F[L]} כופלים ב-${last.k} ולא ב-${last.k / 10}, ולכן צריך לצאת ${fmt(v[L])} ולא ${fmt(v[L] / 10)}.`
+      : bug === 'carry' ? `בשורה הראשונה צריך לצאת ${m(`${rows[0].k} ${X} ${top} = ${fmt(v[0])}`)}, ולא ${fmt(bad1)}.`
+      : bug === 'add' ? `בחיבור השורות צריך לצאת ${m(sumTxt)}, ולא ${fmt(badS)}.` : `כל השורות והחיבור נכונים: ${m(sumTxt)}`;
+    return {
+      type: 'choice', prompt: `${f.name} ${f.g('פתר', 'פתרה')} את ${m(`${bot} ${X} ${top}`)} במאונך. ${c.g('בדוק', 'בדקי')} את הפתרון: מה נכון לומר עליו?`,
+      visual: V.multiply(top, bot, o),
+      choices: [`חסר 0 בשורה ה${ORD_F[L]}`, 'שכחו להעביר בשורה הראשונה', 'שכחו להעביר בחיבור השורות', 'הפתרון נכון'],
+      answer: ['zero', 'carry', 'add', 'none'].indexOf(bug),
+      hint: `${c.g('בדוק', 'בדקי')} שורה אחרי שורה: ${rows.map((q) => kXtop(q, top)).join(', ')}. ובסוף ${c.g('בדוק', 'בדקי')} את החיבור.`,
+      solution: bug === 'none' ? [why] : [why, `כך נראה הפתרון הנכון:<br>${vert(bot, top)}`],
+    };
+  }
+  // ספרה חסרה בגורם העליון (הגורם התחתון חד-ספרתי)
+  function missTopQ(c, top, d) {
+    let p; do p = c.rnd(0, nDigits(top) - 1); while (digitAt(top, p) === 0);
+    const x = digitAt(top, p);
+    return {
+      type: 'number', cells: true, answer: [x], answerHtml: String(x), prompt: `איזו ספרה חסרה? ${c.g('השלם', 'השלימי')} אותה:`,
+      visual: V.multiply(top, d, { hideTop: p }),
+      hint: `חילוק הוא הפעולה ההפוכה לכפל. כמה זה ${m(`${fmt(top * d)} ${DV} ${d}`)}?`,
+      solution: [m(`${fmt(top * d)} ${DV} ${d} = ${top}`), `הגורם העליון הוא ${top}, ולכן הספרה החסרה היא ${x}.`],
+    };
+  }
+  // ספרה חסרה בגורם התחתון (לא היחידות). כל השורות גלויות
+  function missBotQ(c, top, bot) {
+    const rows = V.mulRows(top, bot), i = c.rnd(1, rows.length - 1), q = rows[i], p = nDigits(q.k) - 1;
+    return {
+      type: 'number', cells: true, answer: [q.d], answerHtml: String(q.d), prompt: `איזו ספרה חסרה? ${c.g('השלם', 'השלימי')} אותה:`,
+      visual: V.multiply(top, bot, { hideBottom: p }),
+      hint: `${c.g('הסתכל', 'הסתכלי')} על השורה ה${ORD_F[i]}. באיזה מספר כפלו את ${top} כדי לקבל ${fmt(q.v)}?`,
+      solution: [`השורה ה${ORD_F[i]}: ${m(`${q.k} ${X} ${top} = ${fmt(q.v)}`)}`, `${q.k} הוא ${HM.cnt(q.d, p > 1 ? 'מאה' : 'עשרת', p > 1 ? 'מאות' : 'עשרות', true)}, ולכן הספרה החסרה היא ${q.d}.`],
+    };
+  }
 
   HM.lesson({
     id: 'n-mult',
@@ -1317,7 +1413,7 @@
     gen: (c, level) => {
       const kinds = level === 1 ? ['col1', 'col1', 'colCheck', 'tens', 'zerosTrap', 'split1', 'mul1', 'storyMul', 'storyTens', 'storyMul', 'storyMul']
         : level === 2 ? ['col2', 'col2', 'colRow', 'colBug', 'mul2', 'area', 'split2', 'estimate', 'tens', 'zerosTrap', 'storyMul', 'storyMul', 'storyMul', 'storyMul', 'storyEst', 'storyEst']
-        : ['col3', 'col3', 'colBug', 'colMiss', 'mul3', 'estCheck', 'cmpEst', 'splitMiss', 'tens', 'storyTwo', 'storyTwo', 'storyChoose', 'storyMul', 'storyMul', 'storyMul'];
+        : ['col2', 'col2', 'colBug', 'colMiss', 'mul3', 'estCheck', 'cmpEst', 'splitMiss', 'tens', 'storyTwo', 'storyTwo', 'storyChoose', 'storyMul', 'storyMul', 'storyMul'];
       const kind = c.pick(kinds);
       switch (kind) {
         case 'tens': {
@@ -1377,85 +1473,12 @@
             solution: mulSteps(a, bb).concat([`ובמאונך:<br>${vert(a, bb)}`]),
           };
         }
-        case 'col1': case 'col2': case 'col3': {
-          const u = c.rnd(kind === 'col1' ? 3 : 2, 9), t = kind === 'col1' ? 0 : kind === 'col2' ? c.rnd(1, 6) : c.rnd(2, 8), bot = t * 10 + u;
-          let top;
-          do { top = kind === 'col1' ? c.pick([c.rnd(13, 98), c.rnd(112, 489)]) : kind === 'col2' ? c.rnd(23, 98) : c.rnd(123, 689); } while (top % 10 < 2);
-          return {
-            type: 'number', cells: true, answer: V.mulCells(top, bot), answerHtml: m(`${bot} ${X} ${top} = ${fmt(top * bot)}`),
-            prompt: t ? `${c.g('חשב', 'חשבי')} במאונך, שורה אחרי שורה:` : `${c.g('חשב', 'חשבי')} במאונך. ${c.g('התחל', 'התחילי')} מהיחידות:`,
-            visual: V.multiply(top, bot, { input: true, labels: kind === 'col2' ? 'short' : undefined }),
-            hint: t ? `בשורה הראשונה כופלים ב-${u}. בשורה השנייה כופלים ב-${t * 10}, ולכן כותבים בה קודם 0 במקום היחידות.` : `${c.g('התחל', 'התחילי')} ב-${m(`${u} ${X} ${top % 10}`)}. אם יצא יותר מ-9, ${c.g('כתוב', 'כתבי')} את היחידות ו${c.g('העבר', 'העבירי')} את העשרות למקום הבא.`,
-            solution: [vert(bot, top)].concat(t ? mulRowSteps(top, bot) : mulDigitSteps(top, u)),
-          };
-        }
-        case 'colCheck': {
-          const f = c.friend();
-          let top, d;
-          do { top = c.pick([c.rnd(23, 98), c.rnd(112, 389)]); d = c.rnd(3, 9); } while (top % 10 < 2 || noCarryMul(top, d) === top * d);
-          const ok = c.chance(0.45), R = top * d, W = noCarryMul(top, d);
-          return {
-            type: 'tf', answer: ok,
-            prompt: `${f.name} ${f.g('פתר', 'פתרה')} תרגיל במאונך.<br>נכון או לא נכון: המכפלה ${f.g('שהוא קיבל', 'שהיא קיבלה')} נכונה.`,
-            visual: V.multiply(top, d, { result: ok ? R : W }),
-            hint: `${c.g('חשב', 'חשבי')} ספרה אחרי ספרה, ו${c.g('בדוק', 'בדקי')} שבכל שלב הוסיפו את מה שהעבירו.`,
-            solution: [vert(d, top), ok ? `הפתרון נכון: ${m(`${d} ${X} ${top} = ${fmt(R)}`)}` : `${f.name} ${f.g('שכח', 'שכחה')} להוסיף את מה ${f.g('שהעביר', 'שהעבירה')}. המכפלה היא ${fmt(R)}, ולא ${fmt(W)}.`],
-          };
-        }
-        case 'colRow': {
-          let top, bot, t, u;
-          do { top = c.pick([c.rnd(23, 98), c.rnd(112, 389)]); t = c.rnd(2, 8); u = c.rnd(2, 9); bot = t * 10 + u; } while (top % 10 < 2 || t === u);
-          const R2 = t * 10 * top;
-          return {
-            type: 'choice', prompt: `פותרים את ${m(`${bot} ${X} ${top}`)} במאונך. השורה הראשונה כבר כתובה. מה כותבים בשורה השנייה?`,
-            visual: V.multiply(top, bot, { rows: [null, '?'], result: '?' }),
-            ...opts(R2, [R2 / 10, noCarryMul(top, t) * 10, R2 * 10, R2 + 10 * top]),
-            hint: `הספרה ${t} ב-${bot} נמצאת במקום העשרות. כמה היא שווה?`,
-            solution: [`הספרה ${t} שווה ${t * 10}, ולכן בשורה השנייה: ${m(`${t * 10} ${X} ${top} = ${fmt(R2)}`)}`, vert(bot, top)],
-          };
-        }
-        case 'colBug': {
-          const f = c.friend(), bug = c.pick(['zero', 'carry', 'add', 'none']);
-          let top, t, u, r1, r2, S1, bad1, badS;
-          do {
-            top = level === 2 ? c.rnd(23, 98) : c.rnd(123, 489); t = c.rnd(2, 8); u = c.rnd(2, 9);
-            r1 = u * top; r2 = t * 10 * top; S1 = r1 + r2; bad1 = noCarryMul(top, u); badS = noCarryAdd(r1, r2);
-          } while (top % 10 < 2 || t === u || (t * top) % 10 === 0 || bad1 === r1 || badS === S1);
-          const bot = t * 10 + u;
-          const o = bug === 'zero' ? { rows: [r1, r2 / 10], result: r1 + r2 / 10 } : bug === 'carry' ? { rows: [bad1, r2], result: bad1 + r2 } : bug === 'add' ? { result: badS } : {};
-          const why = bug === 'zero' ? `בשורה השנייה כופלים ב-${t * 10} ולא ב-${t}, ולכן צריך לצאת ${fmt(r2)} ולא ${fmt(r2 / 10)}.`
-            : bug === 'carry' ? `בשורה הראשונה צריך לצאת ${m(`${u} ${X} ${top} = ${fmt(r1)}`)}, ולא ${fmt(bad1)}.`
-            : bug === 'add' ? `בחיבור השורות צריך לצאת ${m(`${fmt(r1)} + ${fmt(r2)} = ${fmt(S1)}`)}, ולא ${fmt(badS)}.`
-            : `שתי השורות והחיבור נכונים: ${m(`${fmt(r1)} + ${fmt(r2)} = ${fmt(S1)}`)}`;
-          return {
-            type: 'choice', prompt: `${f.name} ${f.g('פתר', 'פתרה')} את ${m(`${bot} ${X} ${top}`)} במאונך. ${c.g('בדוק', 'בדקי')} את הפתרון: מה נכון לומר עליו?`,
-            visual: V.multiply(top, bot, o),
-            choices: ['חסר 0 בשורה השנייה', 'שכחו להעביר בשורה הראשונה', 'שכחו להעביר בחיבור השורות', 'הפתרון נכון'],
-            answer: ['zero', 'carry', 'add', 'none'].indexOf(bug),
-            hint: `${c.g('בדוק', 'בדקי')} שלב אחרי שלב: קודם ${m(`${u} ${X} ${top}`)}, אחר כך ${m(`${t * 10} ${X} ${top}`)}, ובסוף את החיבור.`,
-            solution: bug === 'none' ? [why] : [why, `כך נראה הפתרון הנכון:<br>${vert(bot, top)}`],
-          };
-        }
-        case 'colMiss': {
-          if (c.chance(0.5)) {
-            let top, d, p, x;
-            do { top = c.rnd(124, 879); d = c.rnd(3, 9); p = c.rnd(0, 2); x = digitAt(top, p); } while (x === 0);
-            return {
-              type: 'number', cells: true, answer: [x], answerHtml: String(x), prompt: `איזו ספרה חסרה? ${c.g('השלם', 'השלימי')} אותה:`,
-              visual: V.multiply(top, d, { hideTop: p }),
-              hint: `חילוק הוא הפעולה ההפוכה לכפל. כמה זה ${m(`${fmt(top * d)} ${DV} ${d}`)}?`,
-              solution: [m(`${fmt(top * d)} ${DV} ${d} = ${top}`), `הגורם העליון הוא ${top}, ולכן הספרה החסרה היא ${x}.`],
-            };
-          }
-          let top, t, u;
-          do { top = c.rnd(23, 289); t = c.rnd(2, 9); u = c.rnd(2, 9); } while (top % 10 < 2 || t === u);
-          return {
-            type: 'number', cells: true, answer: [t], answerHtml: String(t), prompt: `איזו ספרה חסרה? ${c.g('השלם', 'השלימי')} אותה:`,
-            visual: V.multiply(top, t * 10 + u, { hideBottom: 1 }),
-            hint: `${c.g('הסתכל', 'הסתכלי')} על השורה השנייה. באיזה מספר כפלו את ${top} כדי לקבל ${fmt(t * 10 * top)}?`,
-            solution: [`השורה השנייה: ${m(`${t * 10} ${X} ${top} = ${fmt(t * 10 * top)}`)}`, `ב-${t * 10} יש ${t} עשרות, ולכן הספרה החסרה היא ${t}.`],
-          };
-        }
+        case 'col1': { const top = no01(() => c.rnd(13, 98)); return cellsQ(c, top, c.rnd(3, 9)); }
+        case 'col2': { const top = no01(() => c.rnd(23, 98)), bot = no01(() => (level === 2 ? c.rnd(12, 69) : c.rnd(23, 89))); return cellsQ(c, top, bot, { labels: level === 2 ? 'short' : undefined }); }
+        case 'colCheck': return colCheckQ(c, () => [c.rnd(23, 98), c.rnd(3, 9)]);
+        case 'colRow': return colRowQ(c, no01(() => c.rnd(23, 98)), twoDiff(c));
+        case 'colBug': return colBugQ(c, () => [c.rnd(23, 98), twoDiff(c)]);
+        case 'colMiss': return c.chance(0.5) ? missTopQ(c, c.rnd(24, 98), c.rnd(3, 9)) : missBotQ(c, no01(() => c.rnd(23, 98)), twoDiff(c));
         case 'area': {
           const a = c.rnd(12, 39), bb = c.rnd(112, 389), cols = expTerms(bb), rows = expTerms(a);
           const i = c.rnd(0, rows.length - 1), j = c.rnd(0, cols.length - 1), ans = rows[i] * cols[j];
@@ -1538,6 +1561,149 @@
             type: 'number', answer: r.ans, unit: r.unit, prompt: r.txt,
             hint: `יש כאן שני שלבים. ${c.g('מצא', 'מצאי')} קודם את מה שאפשר לחשב בכפל.`,
             solution: r.sol,
+          };
+        }
+      }
+    },
+  });
+
+  /* ========== כפל במאונך בשלוש ספרות ========== */
+  // a קבוצות של bb, כשגם a וגם bb יכולים להיות תלת-ספרתיים
+  const VERT_SC = [
+    { tags: ['sport'], txt: (f, a, bb) => `${a} ילדים השתתפו במרוץ, וכל ילד רץ ${bb} מטרים.`, q: () => 'כמה מטרים רצו כולם יחד?' },
+    { tags: ['animals'], txt: (f, a, bb) => `עדר של פילים אוכל ${bb} ק"ג מזון בכל יום.`, q: (f, a) => `כמה ק"ג יאכל העדר ב-${a} ימים?` },
+    { tags: ['space'], txt: (f, a, bb) => `לוויין מצלם ${bb} תמונות של כדור הארץ בכל יום.`, q: (f, a) => `כמה תמונות הוא יצלם ב-${a} ימים?` },
+    { tags: ['music'], txt: (f, a, bb) => `להקה נתנה ${a} הופעות, ולכל הופעה נמכרו ${bb} כרטיסים.`, q: () => 'כמה כרטיסים נמכרו בסך הכול?' },
+    { tags: ['baking'], txt: (f, a, bb) => `המאפייה אופה ${bb} לחמניות בכל יום.`, q: (f, a) => `כמה לחמניות היא תאפה ב-${a} ימים?` },
+    { tags: ['games'], txt: (f, a, bb) => `כל שלב במשחק שווה ${bb} נקודות. ${f.name} ${f.g('סיים', 'סיימה')} ${a} שלבים.`, q: (f) => `כמה נקודות ${f.g('צבר', 'צברה')} ${f.name}?` },
+    { tags: ['art'], txt: (f, a, bb) => `לכל תמונת פסיפס צריך ${bb} אבנים קטנות.`, q: (f, a) => `כמה אבנים צריך בשביל ${a} תמונות?` },
+    { tags: ['nature'], txt: (f, a, bb) => `ביער נטעו ${a} שורות של עצים, ובכל שורה ${bb} עצים.`, q: () => 'כמה עצים נטעו ביער?' },
+    { tags: ['reading'], txt: (f, a, bb) => `בספרייה סורקים למחשב ${a} ספרים ישנים, ובכל ספר ${bb} עמודים.`, q: () => 'כמה עמודים צריך לסרוק?' },
+    { tags: ['tech'], txt: (f, a, bb) => `מפעל הרובוטים מייצר ${bb} רובוטים בכל יום.`, q: (f, a) => `כמה רובוטים ייצר המפעל ב-${a} ימים?` },
+    { tags: ['kpop'], txt: (f, a, bb) => `במועדון המעריצים יש ${a} חברים, וכל אחד מהם אסף ${bb} פוטוקארדים.`, q: () => 'כמה פוטוקארדים יש לכולם יחד?' },
+    { tags: ['magic'], txt: (f, a, bb) => `לבית הספר לקוסמים מגיעים ${bb} ינשופי דואר בכל בוקר, וכל ינשוף מביא מכתב אחד.`, q: (f, a) => `כמה מכתבים יגיעו ב-${a} בקרים?` },
+    { tags: ['squishy'], txt: (f, a, bb) => `מפעל הסקווישים אורז ${bb} סקווישים בכל ארגז.`, q: (f, a) => `כמה סקווישים יש ב-${a} ארגזים?` },
+  ];
+  // בעיות דו-שלביות: a × p ואז ± x
+  const VERT2_SC = [
+    { tags: ['games', 'tech'], sg: 1, txt: (f, a, p, x) => `כל שלב במשחק שווה ${p} נקודות. ${f.name} ${f.g('סיים', 'סיימה')} ${a} שלבים, ובסוף ${f.g('קיבל', 'קיבלה')} בונוס של ${x} נקודות.<br>כמה נקודות ${f.g('צבר', 'צברה')} בסך הכול?` },
+    { tags: ['kpop', 'music'], sg: 1, unit: '₪', txt: (f, a, p, x) => `להופעת קיי-פופ נמכרו ${a} כרטיסים, ${p} ₪ לכרטיס. ממכירת מקלות אור נכנסו עוד ${x} ₪.<br>כמה כסף נכנס בסך הכול?` },
+    { tags: ['sport', 'nature'], sg: 1, txt: (f, a, p, x) => `${a} ילדים השתתפו במרוץ, וכל ילד רץ ${p} מטרים. ההורים רצו יחד עוד ${x} מטרים.<br>כמה מטרים רצו כולם יחד?` },
+    { tags: ['squishy', 'art'], sg: -1, txt: (f, a, p, x) => `לחנות הסקווישים הגיעו ${a} ארגזים, ובכל ארגז ${p} סקווישים. עד סוף השנה נמכרו ${x} סקווישים.<br>כמה סקווישים נשארו בחנות?` },
+    { tags: ['baking', 'animals'], sg: -1, txt: (f, a, p, x) => `המאפייה אפתה ${p} לחמניות בכל יום, במשך ${a} ימים. ${x} לחמניות היא תרמה, ואת השאר מכרה.<br>כמה לחמניות מכרה המאפייה?` },
+    { tags: ['magic', 'reading', 'space'], sg: -1, txt: (f, a, p, x) => `בספריית הקוסמים יש ${a} ספרי לחשים, ובכל ספר ${p} עמודים. ינשוף חכם אחד כבר קרא ${x} עמודים.<br>כמה עמודים נשארו לו לקרוא?` },
+  ];
+  // מספר תלת-ספרתי בלי אפסים, עם יחידות 2 ומעלה
+  const three = (c, lo, hi) => { let n; do n = c.rnd(lo, hi); while (n % 10 < 2 || digitAt(n, 1) === 0); return n; };
+  // מספר תלת-ספרתי עם 0 באמצע: 407
+  const midZero = (c, lo, hi) => c.rnd(lo, hi) * 100 + c.rnd(2, 9);
+  // אומדן: ua, ub = לאיזה מקום מעגלים כל גורם (1 = לא מעגלים)
+  function vertEstQ(c, a, bb, ua, ub) {
+    const ra = HM.roundTo(a, ua), rb = HM.roundTo(bb, ub), E = ra * rb, R = a * bb;
+    const fl = Math.floor(a / ua) * ua * Math.floor(bb / ub) * ub, ce = Math.ceil(a / ua) * ua * Math.ceil(bb / ub) * ub;
+    const far = [fl, ce, E * 100].filter((v) => Math.abs(v - R) > 1.5 * Math.abs(E - R)); // מסיח חייב להיות רחוק יותר מהאומדן
+    const to = { 10: 'לעשרות', 100: 'למאות' };
+    return {
+      type: 'choice', prompt: `לפני שפותרים במאונך: מה האומדן הטוב ביותר ל-${m(`${a} ${X} ${bb}`)}?`,
+      ...opts(E, [E * 10, E / 10].concat(far)),
+      hint: ua === 1 ? `${c.g('עגל', 'עגלי')} את ${bb} למאות ו${c.g('כפול', 'כפלי')} ב-${a}.` : `${c.g('עגל', 'עגלי')} את ${a} ${to[ua]} ואת ${bb} ${to[ub]}, ו${c.g('כפול', 'כפלי')} את המספרים העגולים.`,
+      solution: [`${ua === 1 ? '' : m(`${a} ≈ ${ra}`) + ', '}${m(`${bb} ≈ ${rb}`)}`, m(`${ra} ${X} ${rb} = ${fmt(E)}`), `המכפלה המדויקת: ${fmt(R)}`],
+    };
+  }
+
+  HM.lesson({
+    id: 'n-mult3',
+    learn: (c) => [
+      {
+        title: 'שלוש ספרות כפול ספרה אחת',
+        html: `${c.name} ${c.g('צבר', 'צברה')} 246 נקודות בכל אחד מ-3 שלבים במשחק. כמה נקודות בסך הכול?<br>${b('המספר הארוך למעלה')}, הקצר מתחתיו. כופלים מימין לשמאל: יחידות, עשרות, מאות.`,
+        visual: vert(3, 246),
+        steps: mulDigitSteps(246, 3).concat([`${b('המכפלה')}: ${m('738')} נקודות.`]),
+      },
+      {
+        title: 'יש 0 באמצע המספר',
+        html: `גם 0 הוא ספרה, ואסור לדלג עליו! ב-${m(`6 ${X} 407`)} כופלים גם את ה-0: יוצא 0, ואליו ${b('מוסיפים את מה שהעברנו')}.`,
+        visual: vert(6, 407),
+        steps: mulDigitSteps(407, 6),
+        quiz: cellsQ(c, 306, 4),
+      },
+      {
+        title: 'שלוש ספרות כפול שתי ספרות',
+        html: `ב-${m(`43 ${X} 352`)} יש שתי שורות: אחת לכל ספרה של 43.<br>הספרה 4 שווה 40, ולכן השורה השנייה מתחילה ב-${b('0 במקום היחידות')}.`,
+        visual: vert(43, 352),
+        steps: mulRowSteps(352, 43),
+      },
+      {
+        title: 'שלוש ספרות כפול שלוש ספרות',
+        html: `אותו רעיון, רק עם עוד שורה! ב-${m(`132 ${X} 214`)} הספרה 1 שווה ${b('100')}, ולכן השורה השלישית מתחילה ב${b('שני אפסים')}.<br>${c.g('זכור', 'זכרי')}: עשרות — אפס אחד. מאות — שני אפסים.`,
+        visual: vert(132, 214),
+        steps: mulRowSteps(214, 132),
+      },
+      {
+        title: 'מדלגים על שורה של אפסים',
+        html: `ב-${m(`204 ${X} 213`)} ספרת העשרות היא 0. כל השורה שלה הייתה יוצאת 0, ולכן ${b('מדלגים עליה')} ועוברים ישר למאות.<br>${c.g('שים לב', 'שימי לב')}: בשורת המאות עדיין כותבים שני אפסים.<br>מי שכותב שורה שלמה של אפסים לא טועה — התוצאה זהה.`,
+        visual: vert(204, 213),
+        steps: mulRowSteps(213, 204),
+        quiz: {
+          type: 'choice', prompt: `פותרים את ${m(`302 ${X} 145`)} במאונך, ו-145 כתוב למעלה. מה מחשבים בשורה השנייה?`,
+          choices: [m(`300 ${X} 145`), m(`30 ${X} 145`), m(`3 ${X} 145`), m(`2 ${X} 145`)], answer: 0,
+          hint: 'השורה הראשונה היא של היחידות. ספרת העשרות היא 0, אז מדלגים עליה. מה נשאר?',
+          solution: [`הספרה 3 ב-302 שווה 300, ולכן בשורה השנייה: ${m(`300 ${X} 145 = 43,500`)}`],
+        },
+      },
+      {
+        title: 'בודקים בעזרת אומדן',
+        html: `בתרגיל ארוך קל לשכוח אפס. לכן לפני שפותרים מעגלים:<br>${m(`198 ${X} 312 ≈ 200 ${X} 300 = 60,000`)}<br>יצא 61,776? הגיוני! יצא 6,177? זה רחוק מדי — כנראה ${b('שכחנו אפס')}.`,
+        visual: vert(198, 312),
+      },
+      {
+        title: 'בעיה מילולית',
+        html: `להקה נתנה 24 הופעות, ולכל הופעה נמכרו 365 כרטיסים. כמה כרטיסים נמכרו?<br>${b('קבוצות שוות')} ← כפל. כותבים את 365 למעלה ואת 24 מתחתיו.`,
+        visual: vert(24, 365),
+        steps: mulRowSteps(365, 24).concat([`אומדן לבדיקה: ${m(`20 ${X} 400 = 8,000`)} — קרוב. ✔`]),
+      },
+    ],
+    gen: (c, level) => {
+      const kind = c.pick(level === 1 ? ['full', 'full', 'zero', 'check', 'est', 'missTop', 'storyCells', 'storyCells', 'story', 'story']
+        : level === 2 ? ['full', 'full', 'part', 'zero', 'bug', 'row', 'miss', 'est', 'story', 'story', 'story', 'story', 'story']
+        : ['part', 'part', 'full', 'zero', 'bug', 'row', 'miss', 'est', 'story', 'story', 'two', 'two', 'two']);
+      // הגורם התחתון לפי הרמה: ספרה אחת, שתיים או שלוש
+      const small3 = () => { let n; do n = c.rnd(1, 4) * 100 + c.rnd(1, 5) * 10 + c.rnd(2, 6); while (digitAt(n, 0) === digitAt(n, 1) || digitAt(n, 1) === digitAt(n, 2)); return n; };
+      const bot = () => (level === 1 ? c.rnd(3, 9) : level === 2 ? twoDiff(c) : small3());
+      const top = () => (level === 3 ? three(c, 123, 489) : three(c, 123, 789));
+      switch (kind) {
+        case 'full': return cellsQ(c, top(), bot(), { labels: level === 2 && c.chance(0.5) ? 'short' : undefined });
+        case 'part': return cellsQ(c, top(), bot(), { given: level - 1 });
+        case 'zero': return level === 3 ? cellsQ(c, three(c, 123, 489), midZero(c, 2, 6)) : cellsQ(c, midZero(c, 2, 8), level === 1 ? c.rnd(3, 9) : twoDiff(c));
+        case 'check': return colCheckQ(c, () => [top(), bot()]);
+        case 'bug': return colBugQ(c, () => [top(), bot()]);
+        case 'row': return colRowQ(c, top(), bot());
+        case 'missTop': return missTopQ(c, top(), bot());
+        case 'miss': return level === 2 && c.chance(0.5) ? missTopQ(c, top(), c.rnd(3, 9)) : missBotQ(c, top(), bot());
+        case 'est': {
+          const mid = (n, u) => Math.floor((n % u) / (u / 10)) === 5; // לא קרוב לאמצע, כדי שהעיגול יהיה חד-משמעי
+          let a, t; do { a = bot(); t = c.rnd(180, 920); } while (mid(t, 100) || (level === 2 && a % 10 === 5) || (level === 3 && mid(a, 100)));
+          return vertEstQ(c, a, t, level === 1 ? 1 : level === 2 ? 10 : 100, 100);
+        }
+        case 'storyCells': {
+          const sc = c.scene(VERT_SC), f = c.friend(), a = c.rnd(3, 9), bb = c.chance(0.25) ? midZero(c, 1, 6) : three(c, 123, 689);
+          return cellsQ(c, bb, a, { prompt: `${sc.txt(f, a, bb)}<br>${sc.q(f, a)} ${c.g('פתור', 'פתרי')} במאונך:` });
+        }
+        case 'story': {
+          const sc = c.scene(VERT_SC), f = c.friend(), a = bot(), bb = level === 3 ? three(c, 123, 389) : three(c, 123, 689);
+          return {
+            type: 'number', answer: a * bb, prompt: `${sc.txt(f, a, bb)}<br>${sc.q(f, a)}`,
+            hint: `יש כאן ${b('קבוצות שוות')}, ולכן כופלים. ${c.g('פתור', 'פתרי')} במאונך על דף: ${bb} למעלה, ו-${a} מתחתיו.`,
+            solution: [`${m(`${a} ${X} ${bb}`)} במאונך:<br>${vert(a, bb)}`, `התשובה: ${fmt(a * bb)}`],
+          };
+        }
+        case 'two': {
+          const sc = c.scene(VERT2_SC), f = c.friend(), a = small3(), p = three(c, 123, 289), P = a * p;
+          const x = sc.sg > 0 ? c.rnd(12, 95) * 100 : c.rnd(Math.floor(P * 0.3), Math.floor(P * 0.8)), ans = P + sc.sg * x;
+          return {
+            type: 'number', answer: ans, unit: sc.unit, prompt: sc.txt(f, a, p, fmt(x)),
+            hint: `יש כאן שני שלבים. קודם ${c.g('כפול', 'כפלי')} במאונך: ${p} למעלה, ו-${a} מתחתיו. אחר כך ${c.g('חשוב', 'חשבי')}: להוסיף או להחסיר?`,
+            solution: [`${m(`${a} ${X} ${p}`)} במאונך:<br>${vert(a, p)}`, m(`${fmt(P)} ${sc.sg > 0 ? '+' : MI} ${fmt(x)} = ${fmt(ans)}`)],
           };
         }
       }
